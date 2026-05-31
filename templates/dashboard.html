@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Dashboard - {{ proyecto.nombre }} | KPI Moderno</title>
+    
+    <!-- Bootstrap 5.3 + iconos opcionales (Font Awesome no se usa para mantener minimalismo) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Fuente moderna: Inter 2025 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+    
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: #f4f7fc;
+        color: #1a2c3e;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Contenedor principal con mayor amplitud */
+      .dashboard-container {
+        max-width: 1600px;
+        margin: 0 auto;
+        padding: 2rem 1.8rem;
+      }
+
+      /* Header minimalista con borde sutil */
+      .dashboard-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid #e2edf2;
+      }
+
+      .project-title {
+        font-weight: 700;
+        font-size: 1.8rem;
+        letter-spacing: -0.02em;
+        background: linear-gradient(135deg, #1f3b4c 0%, #2c5a6e 100%);
+        background-clip: text;
+        -webkit-background-clip: text;
+        color: transparent;
+        margin-bottom: 0.2rem;
+      }
+
+      .project-sub {
+        font-size: 0.8rem;
+        color: #5e7e97;
+        font-weight: 400;
+      }
+
+      /* Grupo de botones header */
+      .header-actions {
+        display: flex;
+        gap: 0.7rem;
+        flex-wrap: wrap;
+      }
+
+      .btn-outline-minimal {
+        background: white;
+        border: 1px solid #cddfe7;
+        border-radius: 40px;
+        padding: 0.4rem 1.2rem;
+        font-weight: 500;
+        font-size: 0.8rem;
+        color: #2c5a6e;
+        transition: all 0.2s;
+      }
+
+      .btn-outline-minimal:hover {
+        background: #f0f6fa;
+        border-color: #9bb7c9;
+        transform: translateY(-1px);
+      }
+
+      .btn-csv {
+        border-color: #2c9a6e;
+        color: #1f6e4a;
+      }
+      .btn-csv:hover {
+        background: #e4f4ed;
+      }
+      .btn-pdf {
+        border-color: #d97706;
+        color: #b45309;
+      }
+      .btn-pdf:hover {
+        background: #fff0e5;
+      }
+
+      /* Tarjetas KPI (métricas rápidas) */
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 1rem;
+        margin-bottom: 2rem;
+      }
+      .kpi-card {
+        background: white;
+        border-radius: 24px;
+        padding: 1rem 0.75rem;
+        text-align: center;
+        transition: all 0.2s ease;
+        border: 1px solid #eaf1f6;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+      }
+      .kpi-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 20px -12px rgba(0, 0, 0, 0.08);
+        border-color: #cbe0ea;
+      }
+      .kpi-label {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        color: #617e93;
+        margin-bottom: 0.5rem;
+      }
+      .kpi-value {
+        font-size: 1.7rem;
+        font-weight: 700;
+        line-height: 1.2;
+        color: #1f3e52;
+      }
+      /* colores sutiles para cada tipo */
+      .kpi-card[data-type="Satisfacción"] .kpi-value { color: #2b7e4c; }
+      .kpi-card[data-type="Velocidad"] .kpi-value { color: #2c6e9e; }
+      .kpi-card[data-type="Riesgos"] .kpi-value { color: #c2410c; }
+      .kpi-card[data-type="Defectos"] .kpi-value { color: #b91c1c; }
+      .kpi-card[data-type="Cobertura"] .kpi-value { color: #0f6e6e; }
+      .kpi-card[data-type="Tiempo"] .kpi-value { color: #7c3aed; }
+
+      /* Barra de filtros y acciones modernizada */
+      .filter-bar {
+        background: white;
+        border-radius: 60px;
+        padding: 0.5rem 1.2rem;
+        margin-bottom: 2rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem;
+        border: 1px solid #e4edf2;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+      }
+      .filter-label {
+        font-weight: 500;
+        font-size: 0.85rem;
+        color: #2c4c66;
+      }
+      .form-select-modern {
+        border-radius: 40px;
+        border: 1px solid #cbdde6;
+        padding: 0.4rem 1.8rem 0.4rem 1rem;
+        font-size: 0.85rem;
+        background-color: white;
+        cursor: pointer;
+      }
+      .btn-update {
+        background: #f0f4f9;
+        border: 1px solid #cddfe7;
+        border-radius: 40px;
+        padding: 0.4rem 1.2rem;
+        font-size: 0.8rem;
+        font-weight: 500;
+      }
+      .btn-update:hover {
+        background: #e4ebf2;
+      }
+
+      /* Botones de registro tipo pills */
+      .register-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.7rem;
+        margin-bottom: 2rem;
+      }
+      .btn-register {
+        border-radius: 40px;
+        padding: 0.5rem 1.3rem;
+        font-weight: 500;
+        font-size: 0.8rem;
+        border: none;
+        transition: all 0.2s;
+        box-shadow: 0 1px 1px rgba(0,0,0,0.05);
+      }
+      .btn-register:hover {
+        transform: translateY(-1px);
+        filter: brightness(0.96);
+      }
+
+      /* Tarjetas de gráficos */
+      .chart-card {
+        background: #ffffff;
+        border-radius: 28px;
+        padding: 1.2rem 1.2rem 1rem 1.2rem;
+        margin-bottom: 1.5rem;
+        border: 1px solid #eaf0f5;
+        box-shadow: 0 6px 12px -8px rgba(0, 0, 0, 0.03);
+        transition: 0.2s;
+        height: 100%;
+      }
+      .chart-title {
+        font-weight: 600;
+        font-size: 0.95rem;
+        margin-bottom: 1rem;
+        padding-left: 0.75rem;
+        border-left: 3px solid #2c7da0;
+        color: #1f445b;
+        letter-spacing: -0.2px;
+      }
+      canvas {
+        max-height: 280px;
+        width: 100%;
+      }
+
+      .sat-message {
+        background: #f8fafc;
+        border-radius: 20px;
+        padding: 0.7rem;
+        text-align: center;
+        margin-top: 0.8rem;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: #2c5a6e;
+      }
+
+      .footnote {
+        font-size: 0.65rem;
+        color: #8aaec0;
+        text-align: center;
+        margin-top: 0.8rem;
+      }
+
+      @media (max-width: 768px) {
+        .dashboard-container { padding: 1rem; }
+        .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        .filter-bar { border-radius: 28px; }
+      }
+    </style>
+  </head>
+  <body>
+
+    <div class="dashboard-container">
+      <!-- HEADER MODERNO -->
+      <div class="dashboard-header">
+        <div>
+          <h1 class="project-title">{{ proyecto.nombre }}</h1>
+          <div class="project-sub">Panel de indicadores · seguimiento de rendimiento</div>
+        </div>
+        <div class="header-actions">
+          <a class="btn-outline-minimal" href="/">← Volver al inicio</a>
+          <a class="btn-outline-minimal btn-csv" href="/reporte/csv/{{ proyecto._id }}">CSV</a>
+          <a class="btn-outline-minimal btn-pdf" href="/reporte/pdf/{{ proyecto._id }}">PDF</a>
+        </div>
+      </div>
+
+      <!-- TARJETAS KPI (dinámicas) -->
+      <div id="tarjetas-kpi" class="kpi-grid"></div>
+
+      <!-- FILTRO POR SPRINT + ACTUALIZAR -->
+      <div class="filter-bar">
+        <span class="filter-label">Filtrar por sprint:</span>
+        <select id="filtro-sprint" class="form-select-modern" onchange="cargarKpis()">
+          <option value="">Todos los sprints</option>
+          <option value="1">Sprint 1</option>
+          <option value="2">Sprint 2</option>
+          <option value="3">Sprint 3</option>
+          <option value="4">Sprint 4</option>
+          <option value="5">Sprint 5</option>
+        </select>
+        <button class="btn-update" onclick="cargarKpis()">↻ Actualizar métricas</button>
+      </div>
+
+      <!-- BOTONES DE REGISTRO (mismo comportamiento, nuevo look) -->
+      <div class="register-buttons">
+        <button class="btn-register btn-primary"      onclick="registrarKpi('Satisfacción del Cliente')">+ Satisfacción</button>
+        <button class="btn-register btn-warning"      onclick="registrarBurn()">📊 Burn Chart</button>
+        <button class="btn-register btn-success"      onclick="registrarKpi('Velocidad del Equipo')">⚡ Velocidad</button>
+        <button class="btn-register btn-danger"       onclick="registrarKpi('Riesgos Abiertos')">⚠ Riesgos</button>
+        <button class="btn-register btn-secondary"    onclick="registrarKpi('Tasa de Defectos')">🐞 Defectos</button>
+        <button class="btn-register btn-info"         onclick="registrarKpi('Cobertura de Pruebas')">📐 Cobertura</button>
+        <button class="btn-register btn-dark"         onclick="registrarKpi('Tiempo de Entrega')">⏱ Tiempo de Entrega</button>
+      </div>
+
+      <!-- GRÁFICAS PRINCIPALES -->
+      <div class="row g-4">
+        <!-- ÁREA: Tendencia general -->
+        <div class="col-md-8">
+          <div class="chart-card">
+            <div class="chart-title">Evolución general del proyecto</div>
+            <canvas id="areaChart" style="height: 300px;"></canvas>
+            <div class="footnote">Valor KPI a lo largo del tiempo (últimos registros)</div>
+          </div>
+        </div>
+        <!-- PIE: Satisfacción del cliente -->
+        <div class="col-md-4">
+          <div class="chart-card">
+            <div class="chart-title">Satisfacción del cliente</div>
+            <canvas id="pieChart" style="max-height: 200px;"></canvas>
+            <div id="mensajeSat" class="sat-message"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4 mt-1">
+        <!-- BURN CHART: Barras -->
+        <div class="col-md-6">
+          <div class="chart-card">
+            <div class="chart-title">Burn chart · evolución de tareas</div>
+            <canvas id="barChart" style="height: 260px;"></canvas>
+            <div class="footnote">Pendientes vs completadas (últimas mediciones)</div>
+          </div>
+        </div>
+        <!-- RADAR: Comparativa de KPIs -->
+        <div class="col-md-6">
+          <div class="chart-card">
+            <div class="chart-title">Rendimiento integral · radar de KPIs</div>
+            <canvas id="radarChart" style="height: 260px;"></canvas>
+            <div class="footnote">Últimos valores registrados por categoría</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const proyectoId = "{{ proyecto._id }}";
+      let areaChart, barChart, pieChart, radarChart;
+
+      function formatDate(iso){
+        try { 
+          const d = new Date(iso);
+          return d.toLocaleDateString('es', { day:'2-digit', month:'short' });
+        } catch(e){ return iso; }
+      }
+
+      // Registrar KPI genérico (SOLICITA VALOR + SPRINT opcional)
+      async function registrarKpi(tipo){
+        let valor = prompt(`Ingrese valor para "${tipo}":`);
+        if(valor === null || valor === '') return;
+        valor = Number(valor);
+        if(isNaN(valor)) return alert("Debe ser un número");
+        const sprintRaw = prompt('Sprint (opcional, número 1-5 o Cancelar para omitir):');
+        let sprint = null;
+        if(sprintRaw !== null && sprintRaw.trim() !== '') {
+          sprint = Number(sprintRaw);
+          if(isNaN(sprint)) sprint = null;
+        }
+        const payload = { proyecto_id: proyectoId, tipo, valor };
+        if(sprint) payload.sprint = sprint;
+        await fetch('/api/registrar_kpi', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        cargarKpis();
+      }
+
+      // Burn Chart (pendientes, completadas, sprint opcional)
+      async function registrarBurn(){
+        const p = prompt('Tareas pendientes (número):');
+        if(p === null) return;
+        const c = prompt('Tareas completadas (número):');
+        if(c === null) return;
+        const pend = Number(p);
+        const comp = Number(c);
+        if(isNaN(pend) || isNaN(comp)) return alert("Valores inválidos");
+        const sprintRaw = prompt('Sprint (opcional, número o Cancelar):');
+        let sprint = null;
+        if(sprintRaw !== null && sprintRaw.trim() !== '') {
+          sprint = Number(sprintRaw);
+          if(isNaN(sprint)) sprint = null;
+        }
+        const payload = {
+          proyecto_id: proyectoId,
+          tipo: 'Burn Chart',
+          tareas_pendientes: pend,
+          tareas_completadas: comp,
+          valor: pend
+        };
+        if(sprint) payload.sprint = sprint;
+        await fetch('/api/registrar_kpi', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        cargarKpis();
+      }
+
+      async function cargarKpis(){
+        const sprintVal = document.getElementById('filtro-sprint').value;
+        const url = `/api/obtener_kpis/${proyectoId}` + (sprintVal ? `?sprint=${sprintVal}` : '');
+        const res = await fetch(url);
+        const data = await res.json();
+        
+        renderTarjetasKpi(data);
+        renderAreaChart(data);
+        renderPieChart(data);
+        renderBarChart(data);
+        renderRadarChart(data);
+      }
+
+      // Tarjetas KPI (último valor de cada tipo)
+      function renderTarjetasKpi(data){
+        const tipos = [
+          'Satisfacción del Cliente', 'Velocidad del Equipo', 'Riesgos Abiertos',
+          'Tasa de Defectos', 'Cobertura de Pruebas', 'Tiempo de Entrega'
+        ];
+        const nombresMostrar = ['Satisfacción', 'Velocidad', 'Riesgos', 'Defectos', 'Cobertura', 'Tiempo Entrega'];
+        const container = document.getElementById('tarjetas-kpi');
+        if(!container) return;
+        container.innerHTML = '';
+        tipos.forEach((tipo, idx) => {
+          const ultimo = data.slice().reverse().find(d => d.tipo === tipo);
+          const valor = ultimo ? ultimo.valor : '—';
+          const valorFormateado = (typeof valor === 'number') ? valor : '—';
+          const card = document.createElement('div');
+          card.className = 'kpi-card';
+          // atributo personalizado para color opcional
+          card.setAttribute('data-type', tipo.split(' ')[0]);
+          card.innerHTML = `
+            <div class="kpi-label">${nombresMostrar[idx]}</div>
+            <div class="kpi-value">${valorFormateado}</div>
+          `;
+          container.appendChild(card);
+        });
+      }
+
+      // Gráfico de área (tendencia general)
+      function renderAreaChart(data){
+        const labels = data.map(d => formatDate(d.fecha));
+        const valores = data.map(d => (typeof d.valor === 'number') ? d.valor : null);
+        const ctx = document.getElementById('areaChart').getContext('2d');
+        if(areaChart) areaChart.destroy();
+        areaChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: 'Valor KPI',
+              data: valores,
+              borderColor: '#2c7da0',
+              backgroundColor: 'rgba(44, 125, 160, 0.08)',
+              fill: true,
+              tension: 0.35,
+              borderWidth: 2.5,
+              pointBackgroundColor: '#2c7da0',
+              pointBorderColor: '#ffffff',
+              pointRadius: 3,
+              pointHoverRadius: 5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+              legend: { display: false },
+              tooltip: { backgroundColor: '#ffffff', titleColor: '#1a4b6e', bodyColor: '#2c5a6e', borderColor: '#cbdde6', borderWidth: 1 }
+            },
+            scales: {
+              y: { grid: { color: '#eaf0f5' }, title: { display: false } },
+              x: { ticks: { maxRotation: 40, font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      // Pie chart satisfacción
+      function renderPieChart(data){
+        const sat = data.slice().reverse().find(d => d.tipo === 'Satisfacción del Cliente');
+        const msgDiv = document.getElementById('mensajeSat');
+        if(pieChart) pieChart.destroy();
+        if(sat && typeof sat.valor === 'number'){
+          const v = sat.valor;
+          pieChart = new Chart(document.getElementById('pieChart'), {
+            type: 'pie',
+            data: {
+              labels: ['Satisfacción', 'Margen de mejora'],
+              datasets: [{ data: [v, 100 - v], backgroundColor: ['#2b7e4c', '#e2edf2'], borderWidth: 0 }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: true,
+              plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }
+            }
+          });
+          let mensaje = '';
+          if(v >= 80) mensaje = 'Tendencia muy positiva';
+          else if(v >= 60) mensaje = 'Nivel aceptable';
+          else mensaje = 'Atención: satisfacción baja';
+          msgDiv.innerHTML = `<strong>${v}%</strong> · ${mensaje}<br><span style="font-size:0.65rem;">Último registro: ${formatDate(sat.fecha)}</span>`;
+        } else {
+          msgDiv.innerHTML = 'No hay datos de satisfacción registrados';
+        }
+      }
+
+      // BarChart (Burn Chart)
+      function renderBarChart(data){
+        const burns = data.filter(d => d.tipo === 'Burn Chart').slice(-8);
+        if(barChart) barChart.destroy();
+        const ctx = document.getElementById('barChart').getContext('2d');
+        barChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: burns.map(b => formatDate(b.fecha)),
+            datasets: [
+              { label: 'Pendientes', data: burns.map(b => b.tareas_pendientes || 0), backgroundColor: '#f59e0b', borderRadius: 8, barPercentage: 0.65 },
+              { label: 'Completadas', data: burns.map(b => b.tareas_completadas || 0), backgroundColor: '#2b9e6e', borderRadius: 8, barPercentage: 0.65 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 12, font: { size: 10 } } }
+            },
+            scales: {
+              y: { grid: { color: '#ecf3f8' }, beginAtZero: true },
+              x: { ticks: { font: { size: 9 }, maxRotation: 35 } }
+            }
+          }
+        });
+      }
+
+      // Radar chart: últimos valores de los 6 KPIs principales
+      function renderRadarChart(data){
+        const tipos = ['Satisfacción del Cliente', 'Velocidad del Equipo', 'Riesgos Abiertos', 'Tasa de Defectos', 'Cobertura de Pruebas', 'Tiempo de Entrega'];
+        const valores = tipos.map(tipo => {
+          const ultimo = data.slice().reverse().find(d => d.tipo === tipo);
+          return (ultimo && typeof ultimo.valor === 'number') ? ultimo.valor : 0;
+        });
+        if(radarChart) radarChart.destroy();
+        const ctx = document.getElementById('radarChart').getContext('2d');
+        radarChart = new Chart(ctx, {
+          type: 'radar',
+          data: {
+            labels: ['Satisfacción', 'Velocidad', 'Riesgos', 'Defectos', 'Cobertura', 'Tiempo Entrega'],
+            datasets: [{
+              label: 'Valor actual',
+              data: valores,
+              backgroundColor: 'rgba(44, 125, 160, 0.15)',
+              borderColor: '#2c7da0',
+              borderWidth: 2,
+              pointBackgroundColor: '#2c7da0',
+              pointBorderColor: '#fff',
+              pointRadius: 3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            scales: { r: { beginAtZero: true, grid: { color: '#dee9ef' }, ticks: { stepSize: 20, backdropColor: 'transparent' } } },
+            plugins: { legend: { position: 'top', labels: { font: { size: 10 } } } }
+          }
+        });
+      }
+
+      // Carga inicial
+      cargarKpis();
+    </script>
+  </body>
+</html>

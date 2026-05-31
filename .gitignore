@@ -1,0 +1,11 @@
+# Variables de entorno - nunca subir a GitHub
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environment
+venv/
+env/
