@@ -9,12 +9,17 @@ def reporte_csv(proyecto_id):
     raw = list(db.kpis.find({'proyecto_id': proyecto_id}).sort('fecha', 1))
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(['tipo', 'valor', 'fecha', 'extra'])
+    writer.writerow(['tipo', 'valor', 'sprint', 'fecha', 'tareas_pendientes', 'tareas_completadas'])
     for r in raw:
         fecha = r.get('fecha').isoformat() if r.get('fecha') else ''
-        valor = r.get('valor', '')
-        extra = r.get('tareas_pendientes', '') or ''
-        writer.writerow([r.get('tipo', ''), valor, fecha, extra])
+        writer.writerow([
+            r.get('tipo', ''),
+            r.get('valor', ''),
+            r.get('sprint', ''),
+            fecha,
+            r.get('tareas_pendientes', ''),
+            r.get('tareas_completadas', '')
+        ])
     mem = io.BytesIO()
     mem.write(output.getvalue().encode('utf-8'))
     mem.seek(0)
