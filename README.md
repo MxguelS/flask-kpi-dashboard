@@ -48,3 +48,6 @@ python app.py
 ```
 
 Abre en tu navegador → `http://127.0.0.1:5000`
+
+
+<!-- Updated documentation -->
