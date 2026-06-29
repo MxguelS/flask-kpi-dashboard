@@ -6,7 +6,7 @@ Aplicación Flask para registrar y visualizar KPIs de proyectos en MongoDB. Sopo
 ## Tecnologías
 
 - Python / Flask
-- MongoDB (pymongo), base de datos: HospitalDB
+- MongoDB (pymongo)
 - Chart.js (área, barras, pie, radar)
 - LM Studio para análisis con IA local
 - Exportación CSV y PDF (reportlab opcional para PDF)

@@ -1,3 +1,4 @@
+import os
 from flask import Blueprint, render_template, request, redirect
 from datetime import datetime
 from database.connection import db
@@ -14,7 +15,8 @@ def oid_to_str(doc):
 def index():
     proyectos = list(db.proyectos.find())
     proyectos = [oid_to_str(p) for p in proyectos]
-    return render_template('index.html', proyectos=proyectos)
+    return render_template('index.html', proyectos=proyectos,
+                           db_name=os.getenv('MONGO_DB', 'kpi_dashboard'))
 
 @proyectos_bp.route('/crear_proyecto', methods=['POST'])
 def crear_proyecto():
