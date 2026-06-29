@@ -1,53 +1,66 @@
-# KPI Dashboard
-### Flask · MongoDB · Chart.js
+KPI Dashboard
+=============
 
-> Aplicación web para gestión y visualización de KPIs de proyectos ágiles por sprint.
-
----
+Aplicación Flask para registrar y visualizar KPIs de proyectos en MongoDB. Soporta siete tipos de métrica: satisfacción del cliente, burn chart, velocidad del equipo, riesgos abiertos, tasa de defectos, cobertura de pruebas y tiempo de entrega. Cada proyecto tiene su propio panel con gráficos e historial.
 
 ## Tecnologías
-![Python](https://img.shields.io/badge/Python-3.8+-blue?logo=python) ![Flask](https://img.shields.io/badge/Flask-black?logo=flask) ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-green?logo=mongodb) ![Bootstrap](https://img.shields.io/badge/Bootstrap-5-purple?logo=bootstrap) ![ChartJS](https://img.shields.io/badge/Chart.js-pink?logo=chartdotjs)
 
----
+- Python / Flask
+- MongoDB (pymongo), base de datos: HospitalDB
+- Chart.js (área, barras, pie, radar)
+- LM Studio para análisis con IA local
+- Exportación CSV y PDF (reportlab opcional para PDF)
 
-## Funcionalidades
-- Crear y gestionar proyectos
-- Registrar KPIs por sprint
-- Filtrar dashboard por sprint
-- Gráficas de área, barras, pie y radar
-- Exportar reportes en CSV y PDF
-- Manejo centralizado de errores
+## Instalación
 
-## Estructura
-```
-proyecto/
-├── app.py
-├── errors.py
-├── .env
-├── .gitignore
-├── database/
-│   ├── config.py
-│   └── connection.py
-└── routes/
-    ├── proyectos.py
-    ├── kpis.py
-    └── reportes.py
+Requiere Python 3.8+ y MongoDB corriendo localmente o usar cluster de Mongo Atlas.
+
+```bash
+python -m venv venv
+source venv/bin/activate      # macOS / Linux
+venv\Scripts\activate         # Windows
+pip install -r requirements.txt
 ```
 
-## Ejecución
+El archivo `.env` en la raíz del proyecto define la conexión:
 
-Crea tu archivo `.env` en la raíz:
-```env
-MONGO_URI=mongodb+srv://usuario:password@cluster.mongodb.net/
-MONGO_DB=nombre_base_de_datos
+```
+MONGO_URI= [colocas tu Localhost URL o Cluster]
+MONGO_DB= [nombre de la base de datos]
 ```
 
-Ejecuta:
+Para ejecutar:
+
 ```bash
 python app.py
 ```
 
-Abre en tu navegador → `http://127.0.0.1:5000`
+Abrir http://127.0.0.1:5000 en el navegador.
 
+## Análisis con IA
 
-<!-- Updated documentation -->
+El botón "Analizar con AI" del dashboard envía los datos de KPIs a un servidor local de LM Studio. Hay que tener LM Studio abierto con un modelo cargado antes de usarlo. Si el servidor no está corriendo, el modal muestra el error sin romper el resto de la aplicación.
+
+## Estructura
+
+```
+app.py               Punto de entrada Flask
+routes/
+  proyectos.py       CRUD de proyectos
+  kpis.py            Registro, edición, estadísticas y filtros de KPIs
+  ai.py              Integración con LM Studio
+  reportes.py        Exportación CSV / PDF
+database/
+  connection.py      Conexión a MongoDB
+  config.py          Carga el .env
+templates/
+  index.html         Lista de proyectos
+  dashboard.html     Gráficos e historial de KPIs
+static/css/
+  index.css          Estilos de index.html
+  dashboard.css      Estilos de dashboard.html
+```
+
+## Notas
+
+Nació como demo de aula. Si se quiere extender, los pasos más naturales serían agregar autenticación, roles o actualizaciones en tiempo real con WebSockets.
