@@ -1,343 +1,70 @@
 <!doctype html>
 <html lang="es">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>KPI Dashboard · Proyectos</title>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KPI Dashboard · Proyectos</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
+</head>
+<body>
 
-    <!-- Bootstrap 5 + CSS personalizado moderno minimalista -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    
-    <!-- Fuente moderna 2025: Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+<nav class="nav">
+  <div class="nav-brand">
+    <div class="nav-icon">🏥</div>
+    <span class="nav-title">KPI Dashboard</span>
+  </div>
+  <span class="nav-badge">HospitalDB</span>
+</nav>
 
-    <style>
-      * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-      }
+<main class="main">
 
-      body {
-        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, sans-serif;
-        background: #f6f8fc;
-        color: #1e293b;
-        line-height: 1.45;
-        -webkit-font-smoothing: antialiased;
-      }
+  <div class="hero">
+    <div class="hero-label">Panel de control</div>
+    <h1 class="hero-title">Proyectos</h1>
+    <p class="hero-sub">Seguimiento de rendimiento y métricas por proyecto</p>
+  </div>
 
-      .container {
-        max-width: 1280px;
-        margin: 0 auto;
-        padding: 2rem 1.5rem;
-      }
-
-      /* tipografía limpia */
-      h1, h2, h3, h4, h5, h6 {
-        font-weight: 600;
-        letter-spacing: -0.02em;
-      }
-
-      h1 {
-        font-size: 2rem;
-        margin-bottom: 0.5rem;
-        background: linear-gradient(135deg, #1e293b 0%, #2c3e66 100%);
-        background-clip: text;
-        -webkit-background-clip: text;
-        color: transparent;
-        display: inline-block;
-      }
-
-      /* tarjetas minimalistas con borde sutil */
-      .card-modern {
-        background: #ffffff;
-        border: none;
-        border-radius: 20px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02), 0 1px 2px rgba(0, 0, 0, 0.03);
-        transition: all 0.2s ease;
-      }
-
-      .card-modern:hover {
-        box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.08);
-        transform: translateY(-2px);
-      }
-
-      /* botones planos, limpios */
-      .btn {
-        font-weight: 500;
-        padding: 0.5rem 1.2rem;
-        border-radius: 40px;
-        font-size: 0.875rem;
-        letter-spacing: -0.01em;
-        transition: all 0.2s;
-        border: 1px solid transparent;
-      }
-
-      .btn-primary {
-        background: #2463eb;
-        border-color: #2463eb;
-        box-shadow: none;
-      }
-
-      .btn-primary:hover {
-        background: #0f4bcb;
-        transform: translateY(-1px);
-        box-shadow: 0 4px 10px rgba(36, 99, 235, 0.2);
-      }
-
-      .btn-outline-secondary {
-        border: 1px solid #d0d5dd;
-        background: white;
-        color: #344054;
-      }
-
-      .btn-outline-secondary:hover {
-        background: #f8fafc;
-        border-color: #94a3b8;
-        color: #0f172a;
-        transform: translateY(-1px);
-      }
-
-      .btn-warning {
-        background: #f59e0b;
-        border: none;
-        color: white;
-      }
-
-      .btn-warning:hover {
-        background: #e68a00;
-        transform: translateY(-1px);
-      }
-
-      .btn-success {
-        background: #0f7b3a;
-        border: none;
-      }
-
-      .btn-success:hover {
-        background: #0a5e2d;
-        transform: translateY(-1px);
-      }
-
-      .btn-info {
-        background: #2c7da0;
-        border: none;
-        color: white;
-      }
-
-      .btn-info:hover {
-        background: #1f5e7a;
-      }
-
-      .btn-outline-dark {
-        border: 1px solid #cbd5e1;
-        background: white;
-        color: #1e293b;
-      }
-
-      .btn-outline-dark:hover {
-        background: #f1f5f9;
-        border-color: #94a3b8;
-      }
-
-      /* input groups minimalistas */
-      .form-control {
-        border-radius: 60px;
-        border: 1px solid #e2e8f0;
-        padding: 0.65rem 1rem;
-        font-size: 0.9rem;
-        font-weight: 400;
-        background: #ffffff;
-        transition: 0.2s;
-      }
-
-      .form-control:focus {
-        border-color: #2463eb;
-        box-shadow: 0 0 0 3px rgba(36, 99, 235, 0.1);
-        outline: none;
-      }
-
-      /* grid de proyectos (cards) */
-      .proyectos-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-        gap: 1.5rem;
-        margin-top: 1rem;
-      }
-
-      .proyecto-card {
-        background: white;
-        border-radius: 24px;
-        padding: 1.25rem 1.5rem;
-        transition: all 0.2s;
-        border: 1px solid #edf2f7;
-        box-shadow: 0 1px 2px rgba(0,0,0,0.02);
-      }
-
-      .proyecto-card:hover {
-        border-color: #cbdff2;
-        box-shadow: 0 12px 20px -12px rgba(0, 0, 0, 0.05);
-        transform: translateY(-3px);
-      }
-
-      .proyecto-nombre {
-        font-weight: 700;
-        font-size: 1.2rem;
-        letter-spacing: -0.3px;
-        color: #0f172a;
-        margin-bottom: 0.3rem;
-      }
-
-      .proyecto-desc {
-        font-size: 0.85rem;
-        color: #475569;
-        line-height: 1.4;
-        margin-bottom: 1.2rem;
-      }
-
-      /* encabezado dashboard */
-      .dashboard-header {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 2rem;
-        padding-bottom: 0.5rem;
-        border-bottom: 1px solid #eef2f6;
-      }
-
-      .badge-modern {
-        background: #f1f5f9;
-        color: #1e293b;
-        padding: 0.2rem 0.9rem;
-        border-radius: 30px;
-        font-size: 0.75rem;
-        font-weight: 500;
-      }
-
-      /* grupos de botones */
-      .action-bar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.8rem;
-        margin-bottom: 2rem;
-        background: white;
-        padding: 0.8rem 1.2rem;
-        border-radius: 60px;
-        box-shadow: 0 1px 2px rgba(0,0,0,0.02);
-        border: 1px solid #ecf3fa;
-      }
-
-      /* canvas responsive */
-      canvas {
-        max-height: 280px;
-        width: 100%;
-        background: transparent;
-      }
-
-      .card-graph {
-        background: white;
-        border-radius: 28px;
-        padding: 1.2rem 1.2rem 1rem 1.2rem;
-        margin-bottom: 1.5rem;
-        border: 1px solid #edf2f9;
-        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.02);
-        transition: 0.2s;
-      }
-
-      .card-title {
-        font-size: 1rem;
-        font-weight: 600;
-        margin-bottom: 1rem;
-        padding-left: 0.2rem;
-        color: #0f2b3d;
-        letter-spacing: -0.2px;
-        border-left: 3px solid #2463eb;
-        padding-left: 0.75rem;
-      }
-
-      .satisfaccion-mensaje {
-        background: #f8fafc;
-        border-radius: 18px;
-        padding: 0.75rem 1rem;
-        margin-top: 0.8rem;
-        text-align: center;
-        font-size: 0.85rem;
-        color: #1f3a4b;
-      }
-
-      .text-accent {
-        font-weight: 700;
-        font-size: 1.6rem;
-        color: #0f172a;
-        line-height: 1.2;
-      }
-
-      hr {
-        margin: 0.5rem 0;
-        background-color: #eef2f8;
-        opacity: 0.6;
-      }
-    </style>
-  </head>
-  <body>
-
-    <div class="container">
-      <!-- header principal -->
-      <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-        <div>
-          <h1>KPI Dashboard</h1>
-          <p class="text-muted" style="font-size: 0.85rem;">Seguimiento de proyectos · rendimiento y métricas</p>
+  <div class="form-card">
+    <div class="card-heading">Nuevo proyecto</div>
+    <form action="/crear_proyecto" method="post">
+      <div class="form-row">
+        <div class="f">
+          <label>Nombre</label>
+          <input name="nombre" placeholder="Ej: Urgencias 2026" required>
         </div>
-        <div class="badge-modern">MONGO</div>
-      </div>
-
-      <!-- FORMULARIO CREAR PROYECTO minimalista -->
-      <div class="card-modern p-4 mb-5" style="border-radius: 28px;">
-        <h5 class="fw-semibold mb-3" style="font-size: 1rem;">Nuevo proyecto</h5>
-        <form action="/crear_proyecto" method="post" class="row g-3 align-items-end">
-          <div class="col-md-5">
-            <label class="form-label small text-secondary">Nombre del proyecto</label>
-            <input name="nombre" class="form-control" placeholder="Ej: Plataforma SaaS" required>
-          </div>
-          <div class="col-md-5">
-            <label class="form-label small text-secondary">Descripción breve</label>
-            <input name="descripcion" class="form-control" placeholder="Objetivos, equipo..." required>
-          </div>
-          <div class="col-md-2">
-            <button class="btn btn-primary w-100" style="border-radius: 40px;">+ Crear</button>
-          </div>
-        </form>
-      </div>
-
-      <!-- LISTADO DE PROYECTOS diseño card grid -->
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="fw-semibold" style="font-size: 1.1rem; color: #1e2a3e;">Proyectos activos</h5>
-        <span class="badge-modern">{{ proyectos|length }} registrados</span>
-      </div>
-
-      {% if proyectos %}
-        <div class="proyectos-grid">
-          {% for p in proyectos %}
-          <div class="proyecto-card">
-            <div class="proyecto-nombre">{{ p.nombre }}</div>
-            <div class="proyecto-desc">{{ p.descripcion }}</div>
-            <div class="mt-2">
-              <a href="/dashboard/{{ p._id }}" class="btn btn-sm btn-outline-secondary" style="border-radius: 50px; padding: 0.35rem 1rem;">Ver dashboard →</a>
-            </div>
-          </div>
-          {% endfor %}
+        <div class="f">
+          <label>Descripción</label>
+          <input name="descripcion" placeholder="Objetivos, equipo..." required>
         </div>
-      {% else %}
-        <div class="card-modern text-center py-5" style="background: #ffffff; border-radius: 32px;">
-          <p class="text-muted mb-0" style="font-size: 0.9rem;">No hay proyectos creados. Comienza creando uno arriba.</p>
-        </div>
-      {% endif %}
+        <button type="submit" class="btn-create">+ Crear</button>
+      </div>
+    </form>
+  </div>
 
-      {% if error %}
-        <div class="alert alert-danger mt-4" style="border-radius: 20px; border: none;">{{ error }}</div>
-      {% endif %}
+  <div class="section-header">
+    <h2 class="section-title">Proyectos activos</h2>
+    <span class="count-tag">{{ proyectos|length }} registrados</span>
+  </div>
+
+  {% if proyectos %}
+    <div class="projects-grid">
+      {% for p in proyectos %}
+      <div class="project-card">
+        <div class="project-name">{{ p.nombre }}</div>
+        <div class="project-desc">{{ p.descripcion }}</div>
+        <a href="/dashboard/{{ p._id }}" class="btn-view">Ver dashboard →</a>
+      </div>
+      {% endfor %}
     </div>
+  {% else %}
+    <div class="empty">No hay proyectos. Crea uno arriba para comenzar.</div>
+  {% endif %}
 
-  </body>
+  {% if error %}
+    <div class="alert-err">{{ error }}</div>
+  {% endif %}
+
+</main>
+</body>
 </html>

@@ -9,3 +9,6 @@ __pycache__/
 # Virtual environment
 venv/
 env/
+
+#informes personales
+informe_commit_bf86c59.md

@@ -18,8 +18,12 @@ def index():
 
 @proyectos_bp.route('/crear_proyecto', methods=['POST'])
 def crear_proyecto():
-    nombre = request.form.get('nombre')
-    descripcion = request.form.get('descripcion')
+    nombre = (request.form.get('nombre') or '').strip()
+    descripcion = (request.form.get('descripcion') or '').strip()
+    if not nombre:
+        return redirect('/?error=El nombre no puede estar vacío')
+    if not descripcion:
+        return redirect('/?error=La descripción no puede estar vacía')
     now = datetime.utcnow()
     db.proyectos.insert_one({
         'nombre': nombre,

@@ -58,7 +58,13 @@ def obtener_kpis(proyecto_id):
             except ValueError:
                 return jsonify({'ok': False, 'message': 'fecha_hasta inválida'}), 400
 
-    raw = list(db.kpis.find(filtro).sort('fecha', 1))
+    try:
+        limit = min(int(request.args.get('limit', 200)), 500)
+        offset = int(request.args.get('offset', 0))
+    except ValueError:
+        return jsonify({'ok': False, 'message': 'limit/offset inválido'}), 400
+
+    raw = list(db.kpis.find(filtro).sort('fecha', 1).skip(offset).limit(limit))
     result = []
     for r in raw:
         r['_id'] = str(r['_id'])
@@ -79,6 +85,18 @@ def obtener_sprints(proyecto_id):
         'sprint': {'$exists': True, '$ne': None}
     })
     return jsonify(sorted(s for s in sprints if isinstance(s, (int, float))))
+
+
+@kpis_bp.route('/api/kpi/<kpi_id>', methods=['DELETE'])
+def eliminar_kpi(kpi_id):
+    try:
+        oid = ObjectId(kpi_id)
+    except Exception:
+        return jsonify({'ok': False, 'message': 'ID inválido'}), 400
+    result = db.kpis.delete_one({'_id': oid})
+    if result.deleted_count == 0:
+        return jsonify({'ok': False, 'message': 'KPI no encontrado'}), 404
+    return jsonify({'ok': True, 'message': 'KPI eliminado'})
 
 
 @kpis_bp.route('/api/kpi/<kpi_id>', methods=['PATCH'])

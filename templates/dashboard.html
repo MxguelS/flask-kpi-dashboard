@@ -1,862 +1,592 @@
 <!doctype html>
 <html lang="es">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Dashboard - {{ proyecto.nombre }} | KPI Moderno</title>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ proyecto.nombre }} · KPI Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-left">
+    <a href="/" class="nav-back">← Inicio</a>
+    <div class="nav-info">
+      <div class="nav-title">{{ proyecto.nombre }}</div>
+      <div class="nav-sub">Panel de indicadores</div>
+    </div>
+  </div>
+  <div class="nav-actions">
+    <a class="btn-nav btn-nav-csv" href="/reporte/csv/{{ proyecto._id }}">CSV</a>
+    <a class="btn-nav btn-nav-pdf" href="/reporte/pdf/{{ proyecto._id }}">PDF</a>
+    <button id="btn-analizar-ai" class="btn-nav btn-nav-ai" onclick="analizarConAI()">✨ Analizar con AI</button>
+  </div>
+</nav>
 
-    <style>
-      * { margin: 0; padding: 0; box-sizing: border-box; }
+<div class="dash-main">
 
-      body {
-        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-        background: #f4f7fc;
-        color: #1a2c3e;
-        line-height: 1.5;
-        -webkit-font-smoothing: antialiased;
-      }
+  <!-- KPI CARDS (populated by JS) -->
+  <div id="tarjetas-kpi" class="kpi-grid"></div>
 
-      .dashboard-container {
-        max-width: 1600px;
-        margin: 0 auto;
-        padding: 2rem 1.8rem;
-      }
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <span class="filter-label">Sprint:</span>
+    <select id="filtro-sprint" class="filter-select" onchange="cargarKpis()">
+      <option value="">Todos</option>
+    </select>
+    <span class="filter-label">Desde:</span>
+    <input type="date" id="filtro-desde" class="filter-select" onchange="cargarKpis()">
+    <span class="filter-label">Hasta:</span>
+    <input type="date" id="filtro-hasta" class="filter-select" onchange="cargarKpis()">
+    <button class="btn-refresh" onclick="cargarKpis()">↻ Actualizar</button>
+  </div>
 
-      .dashboard-header {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 2rem;
-        padding-bottom: 1rem;
-        border-bottom: 1px solid #e2edf2;
-      }
+  <!-- REGISTER BUTTONS -->
+  <div class="register-bar">
+    <button class="btn-reg reg-sat" onclick="abrirModalRegistro('Satisfacción del Cliente')">+ Satisfacción</button>
+    <button class="btn-reg reg-burn" onclick="abrirModalRegistro('Burn Chart')">📊 Burn Chart</button>
+    <button class="btn-reg reg-vel" onclick="abrirModalRegistro('Velocidad del Equipo')">⚡ Velocidad</button>
+    <button class="btn-reg reg-rie" onclick="abrirModalRegistro('Riesgos Abiertos')">⚠ Riesgos</button>
+    <button class="btn-reg reg-def" onclick="abrirModalRegistro('Tasa de Defectos')">🐞 Defectos</button>
+    <button class="btn-reg reg-cob" onclick="abrirModalRegistro('Cobertura de Pruebas')">📐 Cobertura</button>
+    <button class="btn-reg reg-tie" onclick="abrirModalRegistro('Tiempo de Entrega')">⏱ Tiempo</button>
+  </div>
 
-      .project-title {
-        font-weight: 700;
-        font-size: 1.8rem;
-        letter-spacing: -0.02em;
-        background: linear-gradient(135deg, #1f3b4c 0%, #2c5a6e 100%);
-        background-clip: text;
-        -webkit-background-clip: text;
-        color: transparent;
-        margin-bottom: 0.2rem;
-      }
+  <!-- CHARTS ROW 1 -->
+  <div class="charts-row charts-8-4">
+    <div class="chart-card">
+      <div class="chart-heading">Evolución general del proyecto</div>
+      <canvas id="areaChart"></canvas>
+      <div class="footnote">Valor KPI a lo largo del tiempo</div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-heading">Satisfacción del cliente</div>
+      <canvas id="pieChart" style="max-height:200px;"></canvas>
+      <div id="mensajeSat" class="sat-msg"></div>
+    </div>
+  </div>
 
-      .project-sub {
-        font-size: 0.8rem;
-        color: #5e7e97;
-        font-weight: 400;
-      }
+  <!-- CHARTS ROW 2 -->
+  <div class="charts-row charts-6-6">
+    <div class="chart-card">
+      <div class="chart-heading">Burn chart · evolución de tareas</div>
+      <canvas id="barChart"></canvas>
+      <div class="footnote">Pendientes vs completadas</div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-heading">Rendimiento integral · radar KPIs</div>
+      <canvas id="radarChart"></canvas>
+    </div>
+  </div>
 
-      .header-actions {
-        display: flex;
-        gap: 0.7rem;
-        flex-wrap: wrap;
-      }
+  <!-- HISTORY -->
+  <div class="history-section">
+    <div class="history-title">Historial de registros</div>
+    <div id="historial-container">
+      <p style="color:#94a3b8;font-size:0.8rem;">Cargando...</p>
+    </div>
+  </div>
 
-      .btn-outline-minimal {
-        background: white;
-        border: 1px solid #cddfe7;
-        border-radius: 40px;
-        padding: 0.4rem 1.2rem;
-        font-weight: 500;
-        font-size: 0.8rem;
-        color: #2c5a6e;
-        transition: all 0.2s;
-        text-decoration: none;
-        display: inline-block;
-      }
-      .btn-outline-minimal:hover {
-        background: #f0f6fa;
-        border-color: #9bb7c9;
-        transform: translateY(-1px);
-        color: #2c5a6e;
-      }
-      .btn-csv { border-color: #2c9a6e; color: #1f6e4a; }
-      .btn-csv:hover { background: #e4f4ed; color: #1f6e4a; }
-      .btn-pdf { border-color: #d97706; color: #b45309; }
-      .btn-pdf:hover { background: #fff0e5; color: #b45309; }
+</div><!-- /.dash-main -->
 
-      /* KPI cards */
-      .kpi-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-        gap: 1rem;
-        margin-bottom: 2rem;
-      }
-      .kpi-card {
-        background: white;
-        border-radius: 24px;
-        padding: 1rem 0.75rem;
-        text-align: center;
-        transition: all 0.2s ease;
-        border: 1px solid #eaf1f6;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.02);
-      }
-      .kpi-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 12px 20px -12px rgba(0,0,0,0.08);
-        border-color: #cbe0ea;
-      }
-      .kpi-label {
-        font-size: 0.7rem;
-        text-transform: uppercase;
-        font-weight: 600;
-        letter-spacing: 0.03em;
-        color: #617e93;
-        margin-bottom: 0.5rem;
-      }
-      .kpi-value {
-        font-size: 1.7rem;
-        font-weight: 700;
-        line-height: 1.2;
-        color: #1f3e52;
-      }
-      .kpi-card[data-type="Satisfacción"] .kpi-value { color: #2b7e4c; }
-      .kpi-card[data-type="Velocidad"]    .kpi-value { color: #2c6e9e; }
-      .kpi-card[data-type="Riesgos"]      .kpi-value { color: #c2410c; }
-      .kpi-card[data-type="Tasa"]         .kpi-value { color: #b91c1c; }
-      .kpi-card[data-type="Cobertura"]    .kpi-value { color: #0f6e6e; }
-      .kpi-card[data-type="Tiempo"]       .kpi-value { color: #7c3aed; }
 
-      .kpi-stats {
-        font-size: 0.6rem;
-        color: #8aaec0;
-        margin-top: 0.4rem;
-        line-height: 1.6;
-      }
-      .kpi-trend { font-size: 0.72rem; font-weight: 700; }
-      .trend-sube  { color: #2b7e4c; }
-      .trend-baja  { color: #c2410c; }
-      .trend-igual { color: #8aaec0; }
-
-      /* Filter bar */
-      .filter-bar {
-        background: white;
-        border-radius: 60px;
-        padding: 0.5rem 1.2rem;
-        margin-bottom: 1.5rem;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.75rem;
-        border: 1px solid #e4edf2;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.02);
-      }
-      .filter-label {
-        font-weight: 500;
-        font-size: 0.82rem;
-        color: #2c4c66;
-        white-space: nowrap;
-      }
-      .form-select-modern {
-        border-radius: 40px;
-        border: 1px solid #cbdde6;
-        padding: 0.35rem 1rem;
-        font-size: 0.82rem;
-        background-color: white;
-        cursor: pointer;
-        font-family: inherit;
-        color: #1a2c3e;
-      }
-      input.form-select-modern { max-width: 140px; }
-      .btn-update {
-        background: #f0f4f9;
-        border: 1px solid #cddfe7;
-        border-radius: 40px;
-        padding: 0.35rem 1.1rem;
-        font-size: 0.8rem;
-        font-weight: 500;
-        font-family: inherit;
-        cursor: pointer;
-        transition: background 0.15s;
-      }
-      .btn-update:hover { background: #e4ebf2; }
-
-      /* Register buttons */
-      .register-buttons {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.7rem;
-        margin-bottom: 2rem;
-      }
-      .btn-register {
-        border-radius: 40px;
-        padding: 0.5rem 1.3rem;
-        font-weight: 500;
-        font-size: 0.8rem;
-        border: none;
-        transition: all 0.2s;
-        box-shadow: 0 1px 1px rgba(0,0,0,0.05);
-        cursor: pointer;
-        font-family: inherit;
-      }
-      .btn-register:hover {
-        transform: translateY(-1px);
-        filter: brightness(0.96);
-      }
-
-      /* Chart cards */
-      .chart-card {
-        background: #ffffff;
-        border-radius: 28px;
-        padding: 1.2rem 1.2rem 1rem;
-        margin-bottom: 1.5rem;
-        border: 1px solid #eaf0f5;
-        box-shadow: 0 6px 12px -8px rgba(0,0,0,0.03);
-        transition: 0.2s;
-        height: 100%;
-      }
-      .chart-title {
-        font-weight: 600;
-        font-size: 0.95rem;
-        margin-bottom: 1rem;
-        padding-left: 0.75rem;
-        border-left: 3px solid #2c7da0;
-        color: #1f445b;
-        letter-spacing: -0.2px;
-      }
-      canvas { max-height: 280px; width: 100%; }
-
-      .sat-message {
-        background: #f8fafc;
-        border-radius: 20px;
-        padding: 0.7rem;
-        text-align: center;
-        margin-top: 0.8rem;
-        font-size: 0.75rem;
-        font-weight: 500;
-        color: #2c5a6e;
-      }
-      .footnote {
-        font-size: 0.65rem;
-        color: #8aaec0;
-        text-align: center;
-        margin-top: 0.8rem;
-      }
-
-      /* History table */
-      .table-section {
-        background: white;
-        border-radius: 28px;
-        padding: 1.5rem;
-        margin-top: 1.5rem;
-        border: 1px solid #eaf0f5;
-        box-shadow: 0 6px 12px -8px rgba(0,0,0,0.03);
-      }
-      .table-section-title {
-        font-weight: 600;
-        font-size: 0.95rem;
-        margin-bottom: 1rem;
-        padding-left: 0.75rem;
-        border-left: 3px solid #2c7da0;
-        color: #1f445b;
-      }
-      .kpi-table { font-size: 0.82rem; width: 100%; border-collapse: collapse; }
-      .kpi-table th {
-        color: #617e93;
-        font-weight: 600;
-        font-size: 0.7rem;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-        padding: 0.5rem 0.75rem;
-        border-bottom: 1px solid #eaf1f6;
-        text-align: left;
-      }
-      .kpi-table td {
-        padding: 0.5rem 0.75rem;
-        vertical-align: middle;
-        border-bottom: 1px solid #f4f7fc;
-        color: #2c4c66;
-      }
-      .kpi-table tr:last-child td { border-bottom: none; }
-      .btn-edit-kpi {
-        background: #f0f6fa;
-        border: 1px solid #cddfe7;
-        border-radius: 20px;
-        padding: 0.2rem 0.7rem;
-        font-size: 0.72rem;
-        color: #2c5a6e;
-        cursor: pointer;
-        transition: all 0.15s;
-        font-family: inherit;
-      }
-      .btn-edit-kpi:hover { background: #e0edf5; border-color: #9bb7c9; }
-
-      /* Toast */
-      .toast-notify {
-        position: fixed;
-        bottom: 1.5rem;
-        right: 1.5rem;
-        background: #1f3b4c;
-        color: white;
-        border-radius: 12px;
-        padding: 0.7rem 1.2rem;
-        font-size: 0.82rem;
-        font-weight: 500;
-        opacity: 0;
-        transition: opacity 0.3s;
-        z-index: 9999;
-        pointer-events: none;
-      }
-      .toast-notify.show { opacity: 1; }
-
-      @media (max-width: 768px) {
-        .dashboard-container { padding: 1rem; }
-        .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-        .filter-bar { border-radius: 28px; flex-direction: column; align-items: flex-start; }
-        input.form-select-modern { max-width: 100%; width: 100%; }
-      }
-    </style>
-  </head>
-  <body>
-
-    <div class="dashboard-container">
-
-      <!-- HEADER -->
-      <div class="dashboard-header">
-        <div>
-          <h1 class="project-title">{{ proyecto.nombre }}</h1>
-          <div class="project-sub">Panel de indicadores · seguimiento de rendimiento</div>
-        </div>
-        <div class="header-actions">
-          <a class="btn-outline-minimal" href="/">← Volver al inicio</a>
-          <a class="btn-outline-minimal btn-csv" href="/reporte/csv/{{ proyecto._id }}">CSV</a>
-          <a class="btn-outline-minimal btn-pdf" href="/reporte/pdf/{{ proyecto._id }}">PDF</a>
-        </div>
+<!-- MODAL: Registrar KPI -->
+<div class="modal fade" id="modalRegistrar" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title" id="modalRegistrarTitulo"></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
-
-      <!-- KPI CARDS -->
-      <div id="tarjetas-kpi" class="kpi-grid"></div>
-
-      <!-- FILTER BAR -->
-      <div class="filter-bar">
-        <span class="filter-label">Sprint:</span>
-        <select id="filtro-sprint" class="form-select-modern" onchange="cargarKpis()">
-          <option value="">Todos</option>
-        </select>
-        <span class="filter-label">Desde:</span>
-        <input type="date" id="filtro-desde" class="form-select-modern" onchange="cargarKpis()">
-        <span class="filter-label">Hasta:</span>
-        <input type="date" id="filtro-hasta" class="form-select-modern" onchange="cargarKpis()">
-        <button class="btn-update" onclick="cargarKpis()">↻ Actualizar</button>
+      <div class="modal-body">
+        <div id="campos-normal">
+          <label class="mb-1">Valor</label>
+          <input type="number" id="input-valor" class="form-control mt-1 mb-3" placeholder="Ej: 85" step="any">
+        </div>
+        <div id="campos-burn" style="display:none;">
+          <label class="mb-1">Tareas pendientes</label>
+          <input type="number" id="input-pendientes" class="form-control mt-1 mb-3" placeholder="Ej: 12" min="0">
+          <label class="mb-1">Tareas completadas</label>
+          <input type="number" id="input-completadas" class="form-control mt-1 mb-3" placeholder="Ej: 8" min="0">
+        </div>
+        <label class="mb-1">Sprint <span style="color:#94a3b8;font-weight:400;">(opcional)</span></label>
+        <input type="number" id="input-sprint" class="form-control mt-1" placeholder="Ej: 3" min="1">
+        <div id="modal-error" class="mt-2" style="font-size:0.76rem;color:#b91c1c;display:none;"></div>
       </div>
-
-      <!-- REGISTER BUTTONS -->
-      <div class="register-buttons">
-        <button class="btn-register btn-primary"   onclick="abrirModalRegistro('Satisfacción del Cliente')">+ Satisfacción</button>
-        <button class="btn-register btn-warning"   onclick="abrirModalRegistro('Burn Chart')">📊 Burn Chart</button>
-        <button class="btn-register btn-success"   onclick="abrirModalRegistro('Velocidad del Equipo')">⚡ Velocidad</button>
-        <button class="btn-register btn-danger"    onclick="abrirModalRegistro('Riesgos Abiertos')">⚠ Riesgos</button>
-        <button class="btn-register btn-secondary" onclick="abrirModalRegistro('Tasa de Defectos')">🐞 Defectos</button>
-        <button class="btn-register btn-info"      onclick="abrirModalRegistro('Cobertura de Pruebas')">📐 Cobertura</button>
-        <button class="btn-register btn-dark"      onclick="abrirModalRegistro('Tiempo de Entrega')">⏱ Tiempo</button>
-      </div>
-
-      <!-- CHARTS -->
-      <div class="row g-4">
-        <div class="col-md-8">
-          <div class="chart-card">
-            <div class="chart-title">Evolución general del proyecto</div>
-            <canvas id="areaChart" style="height:300px;"></canvas>
-            <div class="footnote">Valor KPI a lo largo del tiempo (últimos registros)</div>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="chart-card">
-            <div class="chart-title">Satisfacción del cliente</div>
-            <canvas id="pieChart" style="max-height:200px;"></canvas>
-            <div id="mensajeSat" class="sat-message"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="row g-4 mt-1">
-        <div class="col-md-6">
-          <div class="chart-card">
-            <div class="chart-title">Burn chart · evolución de tareas</div>
-            <canvas id="barChart" style="height:260px;"></canvas>
-            <div class="footnote">Pendientes vs completadas (últimas mediciones)</div>
-          </div>
-        </div>
-        <div class="col-md-6">
-          <div class="chart-card">
-            <div class="chart-title">Rendimiento integral · radar de KPIs</div>
-            <canvas id="radarChart" style="height:260px;"></canvas>
-            <div class="footnote">Últimos valores registrados por categoría</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- HISTORY TABLE -->
-      <div class="table-section">
-        <div class="table-section-title">Historial de registros</div>
-        <div id="historial-container">
-          <p style="color:#8aaec0;font-size:0.82rem;">Cargando...</p>
-        </div>
-      </div>
-
-    </div><!-- /.dashboard-container -->
-
-
-    <!-- MODAL: Registrar KPI -->
-    <div class="modal fade" id="modalRegistrar" tabindex="-1" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="border-radius:20px;border:none;">
-          <div class="modal-header" style="border-bottom:1px solid #eaf1f6;">
-            <h6 class="modal-title" id="modalRegistrarTitulo" style="font-weight:600;color:#1f3b4c;"></h6>
-            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-          </div>
-          <div class="modal-body" style="padding:1.5rem;">
-            <div id="campos-normal">
-              <label style="font-size:0.82rem;font-weight:500;color:#2c4c66;">Valor</label>
-              <input type="number" id="input-valor" class="form-control mt-1 mb-3" placeholder="Ej: 85" step="any">
-            </div>
-            <div id="campos-burn" style="display:none;">
-              <label style="font-size:0.82rem;font-weight:500;color:#2c4c66;">Tareas pendientes</label>
-              <input type="number" id="input-pendientes" class="form-control mt-1 mb-3" placeholder="Ej: 12" min="0">
-              <label style="font-size:0.82rem;font-weight:500;color:#2c4c66;">Tareas completadas</label>
-              <input type="number" id="input-completadas" class="form-control mt-1 mb-3" placeholder="Ej: 8" min="0">
-            </div>
-            <label style="font-size:0.82rem;font-weight:500;color:#2c4c66;">
-              Sprint <span style="color:#8aaec0;font-weight:400;">(opcional)</span>
-            </label>
-            <input type="number" id="input-sprint" class="form-control mt-1" placeholder="Ej: 3" min="1">
-            <div id="modal-error" class="mt-2" style="font-size:0.78rem;color:#c2410c;display:none;"></div>
-          </div>
-          <div class="modal-footer" style="border-top:1px solid #eaf1f6;">
-            <button type="button" class="btn-outline-minimal" data-bs-dismiss="modal">Cancelar</button>
-            <button type="button" class="btn btn-primary btn-register" onclick="confirmarRegistro()">Guardar</button>
-          </div>
-        </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel-modal" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn-primary-modal" onclick="confirmarRegistro()">Guardar</button>
       </div>
     </div>
+  </div>
+</div>
 
-    <!-- MODAL: Editar KPI -->
-    <div class="modal fade" id="modalEditar" tabindex="-1" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="border-radius:20px;border:none;">
-          <div class="modal-header" style="border-bottom:1px solid #eaf1f6;">
-            <h6 class="modal-title" id="modalEditarTitulo" style="font-weight:600;color:#1f3b4c;"></h6>
-            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-          </div>
-          <div class="modal-body" style="padding:1.5rem;">
-            <input type="hidden" id="editar-id">
-            <input type="hidden" id="editar-tipo">
-            <div id="editar-campos-normal">
-              <label style="font-size:0.82rem;font-weight:500;color:#2c4c66;">Valor</label>
-              <input type="number" id="editar-valor" class="form-control mt-1 mb-3" step="any">
-            </div>
-            <div id="editar-campos-burn" style="display:none;">
-              <label style="font-size:0.82rem;font-weight:500;color:#2c4c66;">Tareas pendientes</label>
-              <input type="number" id="editar-pendientes" class="form-control mt-1 mb-3" min="0">
-              <label style="font-size:0.82rem;font-weight:500;color:#2c4c66;">Tareas completadas</label>
-              <input type="number" id="editar-completadas" class="form-control mt-1 mb-3" min="0">
-            </div>
-            <label style="font-size:0.82rem;font-weight:500;color:#2c4c66;">
-              Sprint <span style="color:#8aaec0;font-weight:400;">(opcional)</span>
-            </label>
-            <input type="number" id="editar-sprint" class="form-control mt-1" min="1">
-            <div id="editar-error" class="mt-2" style="font-size:0.78rem;color:#c2410c;display:none;"></div>
-          </div>
-          <div class="modal-footer" style="border-top:1px solid #eaf1f6;">
-            <button type="button" class="btn-outline-minimal" data-bs-dismiss="modal">Cancelar</button>
-            <button type="button" class="btn btn-primary btn-register" onclick="confirmarEdicion()">Guardar cambios</button>
-          </div>
+<!-- MODAL: Editar KPI -->
+<div class="modal fade" id="modalEditar" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title" id="modalEditarTitulo"></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editar-id">
+        <input type="hidden" id="editar-tipo">
+        <div id="editar-campos-normal">
+          <label class="mb-1">Valor</label>
+          <input type="number" id="editar-valor" class="form-control mt-1 mb-3" step="any">
         </div>
+        <div id="editar-campos-burn" style="display:none;">
+          <label class="mb-1">Tareas pendientes</label>
+          <input type="number" id="editar-pendientes" class="form-control mt-1 mb-3" min="0">
+          <label class="mb-1">Tareas completadas</label>
+          <input type="number" id="editar-completadas" class="form-control mt-1 mb-3" min="0">
+        </div>
+        <label class="mb-1">Sprint <span style="color:#94a3b8;font-weight:400;">(opcional)</span></label>
+        <input type="number" id="editar-sprint" class="form-control mt-1" min="1">
+        <div id="editar-error" class="mt-2" style="font-size:0.76rem;color:#b91c1c;display:none;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel-modal" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn-primary-modal" onclick="confirmarEdicion()">Guardar cambios</button>
       </div>
     </div>
+  </div>
+</div>
 
-    <!-- TOAST -->
-    <div id="toast-notify" class="toast-notify"></div>
+<!-- MODAL: AI -->
+<div class="modal fade" id="modalAI" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title">✨ Análisis con AI</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="ai-resultado" style="font-size:0.88rem;color:#475569;line-height:1.7;white-space:pre-wrap;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel-modal" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-      const proyectoId = "{{ proyecto._id }}";
-      let areaChart, barChart, pieChart, radarChart;
-      let modalRegistrar, modalEditar;
-      let tipoActual = '';
-      let statsData  = {};
+<!-- TOAST -->
+<div id="toast-notify" class="toast-notify"></div>
 
-      document.addEventListener('DOMContentLoaded', async () => {
-        modalRegistrar = new bootstrap.Modal(document.getElementById('modalRegistrar'));
-        modalEditar    = new bootstrap.Modal(document.getElementById('modalEditar'));
-        await cargarStats();
-        cargarSprints();
-        cargarKpis();
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const proyectoId = "{{ proyecto._id }}";
+  let areaChart, barChart, pieChart, radarChart;
+  let modalRegistrar, modalEditar, modalAI;
+  let tipoActual = '';
+  let statsData  = {};
+
+  Chart.defaults.color = '#94a3b8';
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    modalRegistrar = new bootstrap.Modal(document.getElementById('modalRegistrar'));
+    modalEditar    = new bootstrap.Modal(document.getElementById('modalEditar'));
+    modalAI        = new bootstrap.Modal(document.getElementById('modalAI'));
+    await cargarStats();
+    cargarSprints();
+    cargarKpis();
+  });
+
+  // ── TOAST ────────────────────────────────────────────────────
+  function mostrarToast(msg, tipo) {
+    const t = document.getElementById('toast-notify');
+    t.textContent = msg;
+    t.style.background = tipo === 'error' ? '#b91c1c' : '#0f172a';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  function formatDate(iso) {
+    try {
+      return new Date(iso).toLocaleDateString('es', { day: '2-digit', month: 'short', year: '2-digit' });
+    } catch(e) { return iso; }
+  }
+
+  // ── SPRINTS DINÁMICOS ─────────────────────────────────────────
+  async function cargarSprints() {
+    try {
+      const res     = await fetch(`/api/sprints/${proyectoId}`);
+      const sprints = await res.json();
+      const select  = document.getElementById('filtro-sprint');
+      const actual  = select.value;
+      select.innerHTML = '<option value="">Todos</option>';
+      sprints.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value       = s;
+        opt.textContent = `Sprint ${s}`;
+        if (String(s) === actual) opt.selected = true;
+        select.appendChild(opt);
       });
+    } catch(e) { /* no crítico */ }
+  }
 
-      // ── TOAST ────────────────────────────────────────────────────
-      function mostrarToast(msg, tipo) {
-        const t = document.getElementById('toast-notify');
-        t.textContent = msg;
-        t.style.background = tipo === 'error' ? '#c2410c' : '#1f3b4c';
-        t.classList.add('show');
-        setTimeout(() => t.classList.remove('show'), 3000);
+  // ── STATS ─────────────────────────────────────────────────────
+  async function cargarStats() {
+    try {
+      const res = await fetch(`/api/stats_kpi/${proyectoId}`);
+      statsData = await res.json();
+    } catch(e) { statsData = {}; }
+  }
+
+  // ── CARGAR KPIs ───────────────────────────────────────────────
+  async function cargarKpis() {
+    const sprint = document.getElementById('filtro-sprint').value;
+    const desde  = document.getElementById('filtro-desde').value;
+    const hasta  = document.getElementById('filtro-hasta').value;
+    const params = new URLSearchParams();
+    if (sprint) params.set('sprint', sprint);
+    if (desde)  params.set('fecha_desde', desde);
+    if (hasta)  params.set('fecha_hasta', hasta);
+    const url = `/api/obtener_kpis/${proyectoId}` + ([...params].length ? '?' + params : '');
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      renderTarjetasKpi(data);
+      renderAreaChart(data);
+      renderPieChart(data);
+      renderBarChart(data);
+      renderRadarChart(data);
+      renderHistorial(data);
+    } catch(e) {
+      mostrarToast('Error al cargar datos', 'error');
+    }
+  }
+
+  // ── KPI CARDS ─────────────────────────────────────────────────
+  function renderTarjetasKpi(data) {
+    const tipos  = ['Satisfacción del Cliente','Velocidad del Equipo','Riesgos Abiertos','Tasa de Defectos','Cobertura de Pruebas','Tiempo de Entrega'];
+    const labels = ['Satisfacción','Velocidad','Riesgos','Defectos','Cobertura','Tiempo Entrega'];
+    const container = document.getElementById('tarjetas-kpi');
+    if (!container) return;
+    container.innerHTML = '';
+    tipos.forEach((tipo, idx) => {
+      const ultimo = data.slice().reverse().find(d => d.tipo === tipo);
+      const valor  = (ultimo && typeof ultimo.valor === 'number') ? ultimo.valor : '—';
+      const s      = statsData[tipo];
+      let statsHtml = '';
+      if (s) {
+        const icon  = s.tendencia === 'sube' ? '▲' : s.tendencia === 'baja' ? '▼' : '—';
+        const cls   = s.tendencia === 'sube' ? 'trend-sube' : s.tendencia === 'baja' ? 'trend-baja' : 'trend-igual';
+        statsHtml = `<div class="kpi-stats">avg ${s.avg} · min ${s.min} · max ${s.max} <span class="kpi-trend ${cls}">${icon}</span></div>`;
       }
+      const card = document.createElement('div');
+      card.className = 'kpi-card';
+      card.setAttribute('data-type', tipo.split(' ')[0]);
+      card.innerHTML = `<div class="kpi-label">${labels[idx]}</div><div class="kpi-value">${valor}</div>${statsHtml}`;
+      container.appendChild(card);
+    });
+  }
 
-      function formatDate(iso) {
-        try {
-          return new Date(iso).toLocaleDateString('es', { day: '2-digit', month: 'short', year: '2-digit' });
-        } catch(e) { return iso; }
+  // ── HISTORIAL ─────────────────────────────────────────────────
+  function renderHistorial(data) {
+    const container = document.getElementById('historial-container');
+    if (!container) return;
+    if (!data.length) {
+      container.innerHTML = '<p style="color:#94a3b8;font-size:0.8rem;">Sin registros para los filtros seleccionados.</p>';
+      return;
+    }
+    const mostrar = data.slice().reverse().slice(0, 50);
+    let rows = '';
+    mostrar.forEach(r => {
+      const sprint = r.sprint != null ? `Sprint ${r.sprint}` : '—';
+      const valor  = typeof r.valor === 'number' ? r.valor : '—';
+      const pend   = r.tareas_pendientes  != null ? r.tareas_pendientes  : '';
+      const comp   = r.tareas_completadas != null ? r.tareas_completadas : '';
+      rows += `<tr>
+        <td>${r.tipo}</td><td>${valor}</td><td>${sprint}</td><td>${formatDate(r.fecha)}</td>
+        <td>
+          <button class="btn-edit-kpi" data-id="${r._id}" data-tipo="${r.tipo}" data-valor="${r.valor ?? ''}" data-sprint="${r.sprint ?? ''}" data-pend="${pend}" data-comp="${comp}" onclick="abrirModalEditarDesdeBtn(this)">✏ Editar</button>
+          <button class="btn-delete-kpi" data-id="${r._id}" onclick="eliminarKpi(this)">🗑 Eliminar</button>
+        </td>
+      </tr>`;
+    });
+    container.innerHTML = `
+      <table class="kpi-table">
+        <thead><tr><th>Tipo</th><th>Valor</th><th>Sprint</th><th>Fecha</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      ${data.length > 50 ? `<p style="font-size:0.7rem;color:#94a3b8;margin-top:0.5rem;">Mostrando últimos 50 de ${data.length} registros.</p>` : ''}
+    `;
+  }
+
+  // ── MODAL REGISTRO ────────────────────────────────────────────
+  function abrirModalRegistro(tipo) {
+    tipoActual = tipo;
+    document.getElementById('modalRegistrarTitulo').textContent = `Registrar · ${tipo}`;
+    document.getElementById('modal-error').style.display = 'none';
+    document.getElementById('input-valor').value       = '';
+    document.getElementById('input-pendientes').value  = '';
+    document.getElementById('input-completadas').value = '';
+    document.getElementById('input-sprint').value      = '';
+    const burn = tipo === 'Burn Chart';
+    document.getElementById('campos-normal').style.display = burn ? 'none'  : 'block';
+    document.getElementById('campos-burn').style.display   = burn ? 'block' : 'none';
+    modalRegistrar.show();
+  }
+
+  async function confirmarRegistro() {
+    const errDiv    = document.getElementById('modal-error');
+    errDiv.style.display = 'none';
+    const sprintRaw = document.getElementById('input-sprint').value;
+    const payload   = { proyecto_id: proyectoId, tipo: tipoActual };
+    if (sprintRaw !== '') payload.sprint = Number(sprintRaw);
+
+    if (tipoActual === 'Burn Chart') {
+      const pRaw = document.getElementById('input-pendientes').value;
+      const cRaw = document.getElementById('input-completadas').value;
+      if (pRaw === '' || cRaw === '') {
+        errDiv.textContent = 'Ingrese pendientes y completadas.';
+        errDiv.style.display = 'block';
+        return;
       }
-
-      // ── SPRINTS DINÁMICOS ─────────────────────────────────────────
-      async function cargarSprints() {
-        try {
-          const res     = await fetch(`/api/sprints/${proyectoId}`);
-          const sprints = await res.json();
-          const select  = document.getElementById('filtro-sprint');
-          const actual  = select.value;
-          select.innerHTML = '<option value="">Todos</option>';
-          sprints.forEach(s => {
-            const opt = document.createElement('option');
-            opt.value       = s;
-            opt.textContent = `Sprint ${s}`;
-            if (String(s) === actual) opt.selected = true;
-            select.appendChild(opt);
-          });
-        } catch(e) { /* no crítico */ }
+      payload.tareas_pendientes  = Number(pRaw);
+      payload.tareas_completadas = Number(cRaw);
+      payload.valor              = Number(pRaw);
+    } else {
+      const vRaw = document.getElementById('input-valor').value;
+      if (vRaw === '') {
+        errDiv.textContent = 'Ingrese un valor numérico.';
+        errDiv.style.display = 'block';
+        return;
       }
+      payload.valor = Number(vRaw);
+    }
 
-      // ── STATS ─────────────────────────────────────────────────────
-      async function cargarStats() {
-        try {
-          const res = await fetch(`/api/stats_kpi/${proyectoId}`);
-          statsData = await res.json();
-        } catch(e) { statsData = {}; }
-      }
+    try {
+      const res  = await fetch('/api/registrar_kpi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.message);
+      modalRegistrar.hide();
+      mostrarToast('KPI registrado');
+      await cargarStats();
+      await cargarSprints();
+      cargarKpis();
+    } catch(e) {
+      errDiv.textContent = e.message || 'Error al registrar.';
+      errDiv.style.display = 'block';
+    }
+  }
 
-      // ── CARGAR KPIs ───────────────────────────────────────────────
-      async function cargarKpis() {
-        const sprint = document.getElementById('filtro-sprint').value;
-        const desde  = document.getElementById('filtro-desde').value;
-        const hasta  = document.getElementById('filtro-hasta').value;
-        const params = new URLSearchParams();
-        if (sprint) params.set('sprint', sprint);
-        if (desde)  params.set('fecha_desde', desde);
-        if (hasta)  params.set('fecha_hasta', hasta);
-        const url = `/api/obtener_kpis/${proyectoId}` + ([...params].length ? '?' + params : '');
-        try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error();
-          const data = await res.json();
-          renderTarjetasKpi(data);
-          renderAreaChart(data);
-          renderPieChart(data);
-          renderBarChart(data);
-          renderRadarChart(data);
-          renderHistorial(data);
-        } catch(e) {
-          mostrarToast('Error al cargar datos', 'error');
+  // ── MODAL EDITAR ──────────────────────────────────────────────
+  function abrirModalEditarDesdeBtn(btn) {
+    const { id, tipo, valor, sprint, pend, comp } = btn.dataset;
+    document.getElementById('editar-id').value   = id;
+    document.getElementById('editar-tipo').value = tipo;
+    document.getElementById('modalEditarTitulo').textContent = `Editar · ${tipo}`;
+    document.getElementById('editar-error').style.display = 'none';
+    const burn = tipo === 'Burn Chart';
+    document.getElementById('editar-campos-normal').style.display = burn ? 'none'  : 'block';
+    document.getElementById('editar-campos-burn').style.display   = burn ? 'block' : 'none';
+    if (burn) {
+      document.getElementById('editar-pendientes').value  = pend;
+      document.getElementById('editar-completadas').value = comp;
+    } else {
+      document.getElementById('editar-valor').value = valor;
+    }
+    document.getElementById('editar-sprint').value = sprint;
+    modalEditar.show();
+  }
+
+  async function confirmarEdicion() {
+    const errDiv = document.getElementById('editar-error');
+    errDiv.style.display = 'none';
+    const id     = document.getElementById('editar-id').value;
+    const tipo   = document.getElementById('editar-tipo').value;
+    const sRaw   = document.getElementById('editar-sprint').value;
+    const payload = {};
+    if (sRaw !== '') payload.sprint = Number(sRaw);
+
+    if (tipo === 'Burn Chart') {
+      const p = document.getElementById('editar-pendientes').value;
+      const c = document.getElementById('editar-completadas').value;
+      if (p !== '') { payload.tareas_pendientes = Number(p); payload.valor = Number(p); }
+      if (c !== '') payload.tareas_completadas = Number(c);
+    } else {
+      const v = document.getElementById('editar-valor').value;
+      if (v !== '') payload.valor = Number(v);
+    }
+
+    if (!Object.keys(payload).length) {
+      errDiv.textContent = 'Sin cambios para guardar.';
+      errDiv.style.display = 'block';
+      return;
+    }
+
+    try {
+      const res  = await fetch(`/api/kpi/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.message);
+      modalEditar.hide();
+      mostrarToast('KPI actualizado');
+      await cargarStats();
+      cargarKpis();
+    } catch(e) {
+      errDiv.textContent = e.message || 'Error al actualizar.';
+      errDiv.style.display = 'block';
+    }
+  }
+
+  // ── GRÁFICOS ──────────────────────────────────────────────────
+  function renderAreaChart(data) {
+    const ctx = document.getElementById('areaChart').getContext('2d');
+    if (areaChart) areaChart.destroy();
+    areaChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels:   data.map(d => formatDate(d.fecha)),
+        datasets: [{
+          label: 'Valor KPI',
+          data:  data.map(d => (typeof d.valor === 'number') ? d.valor : null),
+          borderColor: '#0d9488',
+          backgroundColor: 'rgba(13,148,136,0.07)',
+          fill: true, tension: 0.35, borderWidth: 2.5,
+          pointBackgroundColor: '#0d9488', pointBorderColor: '#fff',
+          pointRadius: 3, pointHoverRadius: 5
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: { backgroundColor: '#0f172a', titleColor: '#f8fafc', bodyColor: '#94a3b8', borderColor: 'rgba(0,0,0,0.1)', borderWidth: 1, padding: 10 }
+        },
+        scales: {
+          y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#94a3b8' } },
+          x: { grid: { display: false }, ticks: { maxRotation: 40, font: { size: 10 }, color: '#94a3b8' } }
         }
       }
+    });
+  }
 
-      // ── KPI CARDS ─────────────────────────────────────────────────
-      function renderTarjetasKpi(data) {
-        const tipos  = ['Satisfacción del Cliente','Velocidad del Equipo','Riesgos Abiertos','Tasa de Defectos','Cobertura de Pruebas','Tiempo de Entrega'];
-        const labels = ['Satisfacción','Velocidad','Riesgos','Defectos','Cobertura','Tiempo Entrega'];
-        const container = document.getElementById('tarjetas-kpi');
-        if (!container) return;
-        container.innerHTML = '';
-        tipos.forEach((tipo, idx) => {
-          const ultimo = data.slice().reverse().find(d => d.tipo === tipo);
-          const valor  = (ultimo && typeof ultimo.valor === 'number') ? ultimo.valor : '—';
-          const s      = statsData[tipo];
-          let statsHtml = '';
-          if (s) {
-            const icon  = s.tendencia === 'sube' ? '▲' : s.tendencia === 'baja' ? '▼' : '—';
-            const cls   = s.tendencia === 'sube' ? 'trend-sube' : s.tendencia === 'baja' ? 'trend-baja' : 'trend-igual';
-            statsHtml = `<div class="kpi-stats">
-              avg ${s.avg} · min ${s.min} · max ${s.max}
-              <span class="kpi-trend ${cls}">${icon}</span>
-            </div>`;
-          }
-          const card = document.createElement('div');
-          card.className = 'kpi-card';
-          card.setAttribute('data-type', tipo.split(' ')[0]);
-          card.innerHTML = `<div class="kpi-label">${labels[idx]}</div>
-            <div class="kpi-value">${valor}</div>${statsHtml}`;
-          container.appendChild(card);
-        });
-      }
-
-      // ── HISTORIAL ─────────────────────────────────────────────────
-      function renderHistorial(data) {
-        const container = document.getElementById('historial-container');
-        if (!container) return;
-        if (!data.length) {
-          container.innerHTML = '<p style="color:#8aaec0;font-size:0.82rem;">Sin registros para los filtros seleccionados.</p>';
-          return;
+  function renderPieChart(data) {
+    const sat    = data.slice().reverse().find(d => d.tipo === 'Satisfacción del Cliente');
+    const msgDiv = document.getElementById('mensajeSat');
+    if (pieChart) pieChart.destroy();
+    if (sat && typeof sat.valor === 'number') {
+      const v = sat.valor;
+      pieChart = new Chart(document.getElementById('pieChart'), {
+        type: 'pie',
+        data: {
+          labels: ['Satisfacción', 'Margen de mejora'],
+          datasets: [{ data: [v, 100 - v], backgroundColor: ['#0d9488', '#e2e8f0'], borderWidth: 0 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: true,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 }, color: '#64748b' } } }
         }
-        const mostrar = data.slice().reverse().slice(0, 50);
-        let rows = '';
-        mostrar.forEach(r => {
-          const sprint = r.sprint != null ? `Sprint ${r.sprint}` : '—';
-          const valor  = typeof r.valor === 'number' ? r.valor : '—';
-          const pend   = r.tareas_pendientes  != null ? r.tareas_pendientes  : '';
-          const comp   = r.tareas_completadas != null ? r.tareas_completadas : '';
-          rows += `<tr>
-            <td>${r.tipo}</td>
-            <td>${valor}</td>
-            <td>${sprint}</td>
-            <td>${formatDate(r.fecha)}</td>
-            <td>
-              <button class="btn-edit-kpi"
-                data-id="${r._id}"
-                data-tipo="${r.tipo}"
-                data-valor="${r.valor ?? ''}"
-                data-sprint="${r.sprint ?? ''}"
-                data-pend="${pend}"
-                data-comp="${comp}"
-                onclick="abrirModalEditarDesdeBtn(this)">✏ Editar</button>
-            </td>
-          </tr>`;
-        });
-        container.innerHTML = `
-          <table class="kpi-table">
-            <thead><tr><th>Tipo</th><th>Valor</th><th>Sprint</th><th>Fecha</th><th></th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-          ${data.length > 50 ? `<p style="font-size:0.72rem;color:#8aaec0;margin-top:0.6rem;">Mostrando últimos 50 de ${data.length} registros.</p>` : ''}
-        `;
-      }
+      });
+      const msg = v >= 80 ? 'Tendencia muy positiva' : v >= 60 ? 'Nivel aceptable' : 'Atención: satisfacción baja';
+      msgDiv.innerHTML = `<strong>${v}%</strong> · ${msg}<br><span style="font-size:0.62rem;">${formatDate(sat.fecha)}</span>`;
+    } else {
+      msgDiv.innerHTML = 'Sin datos de satisfacción';
+    }
+  }
 
-      // ── MODAL REGISTRO ────────────────────────────────────────────
-      function abrirModalRegistro(tipo) {
-        tipoActual = tipo;
-        document.getElementById('modalRegistrarTitulo').textContent = `Registrar · ${tipo}`;
-        document.getElementById('modal-error').style.display = 'none';
-        document.getElementById('input-valor').value      = '';
-        document.getElementById('input-pendientes').value = '';
-        document.getElementById('input-completadas').value = '';
-        document.getElementById('input-sprint').value     = '';
-        const burn = tipo === 'Burn Chart';
-        document.getElementById('campos-normal').style.display = burn ? 'none'  : 'block';
-        document.getElementById('campos-burn').style.display   = burn ? 'block' : 'none';
-        modalRegistrar.show();
-      }
-
-      async function confirmarRegistro() {
-        const errDiv = document.getElementById('modal-error');
-        errDiv.style.display = 'none';
-        const sprintRaw = document.getElementById('input-sprint').value;
-        const payload   = { proyecto_id: proyectoId, tipo: tipoActual };
-        if (sprintRaw !== '') payload.sprint = Number(sprintRaw);
-
-        if (tipoActual === 'Burn Chart') {
-          const pRaw = document.getElementById('input-pendientes').value;
-          const cRaw = document.getElementById('input-completadas').value;
-          if (pRaw === '' || cRaw === '') {
-            errDiv.textContent = 'Ingrese pendientes y completadas.';
-            errDiv.style.display = 'block';
-            return;
-          }
-          payload.tareas_pendientes  = Number(pRaw);
-          payload.tareas_completadas = Number(cRaw);
-          payload.valor              = Number(pRaw);
-        } else {
-          const vRaw = document.getElementById('input-valor').value;
-          if (vRaw === '') {
-            errDiv.textContent = 'Ingrese un valor numérico.';
-            errDiv.style.display = 'block';
-            return;
-          }
-          payload.valor = Number(vRaw);
-        }
-
-        try {
-          const res  = await fetch('/api/registrar_kpi', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          const json = await res.json();
-          if (!json.ok) throw new Error(json.message);
-          modalRegistrar.hide();
-          mostrarToast('KPI registrado');
-          await cargarStats();
-          await cargarSprints();
-          cargarKpis();
-        } catch(e) {
-          errDiv.textContent = e.message || 'Error al registrar.';
-          errDiv.style.display = 'block';
+  function renderBarChart(data) {
+    const burns = data.filter(d => d.tipo === 'Burn Chart').slice(-8);
+    if (barChart) barChart.destroy();
+    barChart = new Chart(document.getElementById('barChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels:   burns.map(b => formatDate(b.fecha)),
+        datasets: [
+          { label: 'Pendientes',  data: burns.map(b => b.tareas_pendientes  || 0), backgroundColor: '#f59e0b', borderRadius: 6, barPercentage: 0.65 },
+          { label: 'Completadas', data: burns.map(b => b.tareas_completadas || 0), backgroundColor: '#0d9488', borderRadius: 6, barPercentage: 0.65 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: true,
+        plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 10 }, color: '#64748b' } } },
+        scales: {
+          y: { grid: { color: 'rgba(0,0,0,0.05)' }, beginAtZero: true, ticks: { color: '#94a3b8' } },
+          x: { grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 35, color: '#94a3b8' } }
         }
       }
+    });
+  }
 
-      // ── MODAL EDITAR ──────────────────────────────────────────────
-      function abrirModalEditarDesdeBtn(btn) {
-        const { id, tipo, valor, sprint, pend, comp } = btn.dataset;
-        document.getElementById('editar-id').value   = id;
-        document.getElementById('editar-tipo').value = tipo;
-        document.getElementById('modalEditarTitulo').textContent = `Editar · ${tipo}`;
-        document.getElementById('editar-error').style.display = 'none';
-        const burn = tipo === 'Burn Chart';
-        document.getElementById('editar-campos-normal').style.display = burn ? 'none'  : 'block';
-        document.getElementById('editar-campos-burn').style.display   = burn ? 'block' : 'none';
-        if (burn) {
-          document.getElementById('editar-pendientes').value  = pend;
-          document.getElementById('editar-completadas').value = comp;
-        } else {
-          document.getElementById('editar-valor').value = valor;
-        }
-        document.getElementById('editar-sprint').value = sprint;
-        modalEditar.show();
+  // ── AI ────────────────────────────────────────────────────────
+  async function analizarConAI() {
+    const btn = document.getElementById('btn-analizar-ai');
+    btn.disabled = true;
+    btn.textContent = 'Analizando...';
+    document.getElementById('ai-resultado').textContent = 'Consultando modelo local...';
+    modalAI.show();
+    try {
+      const res  = await fetch(`/api/analizar/${proyectoId}`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.message);
+      document.getElementById('ai-resultado').textContent = json.analisis;
+    } catch(e) {
+      document.getElementById('ai-resultado').textContent = '⚠ ' + (e.message || 'Error al conectar con LM Studio.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '✨ Analizar con AI';
+    }
+  }
+
+  // ── DELETE KPI ────────────────────────────────────────────────
+  async function eliminarKpi(btn) {
+    const id = btn.dataset.id;
+    if (!window.confirm('¿Eliminar este registro KPI? Esta acción no se puede deshacer.')) return;
+    try {
+      const res  = await fetch(`/api/kpi/${id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.message);
+      mostrarToast('KPI eliminado');
+      await cargarStats();
+      cargarKpis();
+    } catch(e) {
+      mostrarToast(e.message || 'Error al eliminar', 'error');
+    }
+  }
+
+  function renderRadarChart(data) {
+    const tipos   = ['Satisfacción del Cliente','Velocidad del Equipo','Riesgos Abiertos','Tasa de Defectos','Cobertura de Pruebas','Tiempo de Entrega'];
+    const valores = tipos.map(tipo => {
+      const u = data.slice().reverse().find(d => d.tipo === tipo);
+      return (u && typeof u.valor === 'number') ? u.valor : 0;
+    });
+    if (radarChart) radarChart.destroy();
+    radarChart = new Chart(document.getElementById('radarChart').getContext('2d'), {
+      type: 'radar',
+      data: {
+        labels:   ['Satisfacción','Velocidad','Riesgos','Defectos','Cobertura','Tiempo'],
+        datasets: [{
+          label: 'Valor actual',
+          data: valores,
+          backgroundColor: 'rgba(13,148,136,0.1)',
+          borderColor: '#0d9488', borderWidth: 2,
+          pointBackgroundColor: '#0d9488', pointBorderColor: '#fff', pointRadius: 3
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: true,
+        scales: { r: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.06)' }, ticks: { stepSize: 20, backdropColor: 'transparent', color: '#94a3b8', font: { size: 9 } }, pointLabels: { color: '#64748b', font: { size: 10 } } } },
+        plugins: { legend: { position: 'top', labels: { font: { size: 10 }, color: '#64748b' } } }
       }
-
-      async function confirmarEdicion() {
-        const errDiv  = document.getElementById('editar-error');
-        errDiv.style.display = 'none';
-        const id      = document.getElementById('editar-id').value;
-        const tipo    = document.getElementById('editar-tipo').value;
-        const sRaw    = document.getElementById('editar-sprint').value;
-        const payload = {};
-        if (sRaw !== '') payload.sprint = Number(sRaw);
-
-        if (tipo === 'Burn Chart') {
-          const p = document.getElementById('editar-pendientes').value;
-          const c = document.getElementById('editar-completadas').value;
-          if (p !== '') { payload.tareas_pendientes = Number(p); payload.valor = Number(p); }
-          if (c !== '') payload.tareas_completadas = Number(c);
-        } else {
-          const v = document.getElementById('editar-valor').value;
-          if (v !== '') payload.valor = Number(v);
-        }
-
-        if (!Object.keys(payload).length) {
-          errDiv.textContent = 'Sin cambios para guardar.';
-          errDiv.style.display = 'block';
-          return;
-        }
-
-        try {
-          const res  = await fetch(`/api/kpi/${id}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          const json = await res.json();
-          if (!json.ok) throw new Error(json.message);
-          modalEditar.hide();
-          mostrarToast('KPI actualizado');
-          await cargarStats();
-          cargarKpis();
-        } catch(e) {
-          errDiv.textContent = e.message || 'Error al actualizar.';
-          errDiv.style.display = 'block';
-        }
-      }
-
-      // ── GRÁFICOS ──────────────────────────────────────────────────
-      function renderAreaChart(data) {
-        const ctx = document.getElementById('areaChart').getContext('2d');
-        if (areaChart) areaChart.destroy();
-        areaChart = new Chart(ctx, {
-          type: 'line',
-          data: {
-            labels:   data.map(d => formatDate(d.fecha)),
-            datasets: [{
-              label: 'Valor KPI',
-              data:  data.map(d => (typeof d.valor === 'number') ? d.valor : null),
-              borderColor: '#2c7da0',
-              backgroundColor: 'rgba(44,125,160,0.08)',
-              fill: true, tension: 0.35, borderWidth: 2.5,
-              pointBackgroundColor: '#2c7da0', pointBorderColor: '#fff',
-              pointRadius: 3, pointHoverRadius: 5
-            }]
-          },
-          options: {
-            responsive: true, maintainAspectRatio: true,
-            plugins: {
-              legend: { display: false },
-              tooltip: { backgroundColor: '#fff', titleColor: '#1a4b6e', bodyColor: '#2c5a6e', borderColor: '#cbdde6', borderWidth: 1 }
-            },
-            scales: {
-              y: { grid: { color: '#eaf0f5' } },
-              x: { ticks: { maxRotation: 40, font: { size: 10 } } }
-            }
-          }
-        });
-      }
-
-      function renderPieChart(data) {
-        const sat    = data.slice().reverse().find(d => d.tipo === 'Satisfacción del Cliente');
-        const msgDiv = document.getElementById('mensajeSat');
-        if (pieChart) pieChart.destroy();
-        if (sat && typeof sat.valor === 'number') {
-          const v = sat.valor;
-          pieChart = new Chart(document.getElementById('pieChart'), {
-            type: 'pie',
-            data: {
-              labels: ['Satisfacción', 'Margen de mejora'],
-              datasets: [{ data: [v, 100 - v], backgroundColor: ['#2b7e4c', '#e2edf2'], borderWidth: 0 }]
-            },
-            options: {
-              responsive: true, maintainAspectRatio: true,
-              plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }
-            }
-          });
-          const msg = v >= 80 ? 'Tendencia muy positiva' : v >= 60 ? 'Nivel aceptable' : 'Atención: satisfacción baja';
-          msgDiv.innerHTML = `<strong>${v}%</strong> · ${msg}<br><span style="font-size:0.65rem;">Último registro: ${formatDate(sat.fecha)}</span>`;
-        } else {
-          msgDiv.innerHTML = 'No hay datos de satisfacción registrados';
-        }
-      }
-
-      function renderBarChart(data) {
-        const burns = data.filter(d => d.tipo === 'Burn Chart').slice(-8);
-        if (barChart) barChart.destroy();
-        barChart = new Chart(document.getElementById('barChart').getContext('2d'), {
-          type: 'bar',
-          data: {
-            labels:   burns.map(b => formatDate(b.fecha)),
-            datasets: [
-              { label: 'Pendientes',  data: burns.map(b => b.tareas_pendientes  || 0), backgroundColor: '#f59e0b', borderRadius: 8, barPercentage: 0.65 },
-              { label: 'Completadas', data: burns.map(b => b.tareas_completadas || 0), backgroundColor: '#2b9e6e', borderRadius: 8, barPercentage: 0.65 }
-            ]
-          },
-          options: {
-            responsive: true, maintainAspectRatio: true,
-            plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 10 } } } },
-            scales: {
-              y: { grid: { color: '#ecf3f8' }, beginAtZero: true },
-              x: { ticks: { font: { size: 9 }, maxRotation: 35 } }
-            }
-          }
-        });
-      }
-
-      function renderRadarChart(data) {
-        const tipos   = ['Satisfacción del Cliente','Velocidad del Equipo','Riesgos Abiertos','Tasa de Defectos','Cobertura de Pruebas','Tiempo de Entrega'];
-        const valores = tipos.map(tipo => {
-          const u = data.slice().reverse().find(d => d.tipo === tipo);
-          return (u && typeof u.valor === 'number') ? u.valor : 0;
-        });
-        if (radarChart) radarChart.destroy();
-        radarChart = new Chart(document.getElementById('radarChart').getContext('2d'), {
-          type: 'radar',
-          data: {
-            labels:   ['Satisfacción','Velocidad','Riesgos','Defectos','Cobertura','Tiempo Entrega'],
-            datasets: [{
-              label: 'Valor actual',
-              data: valores,
-              backgroundColor: 'rgba(44,125,160,0.15)',
-              borderColor: '#2c7da0', borderWidth: 2,
-              pointBackgroundColor: '#2c7da0', pointBorderColor: '#fff', pointRadius: 3
-            }]
-          },
-          options: {
-            responsive: true, maintainAspectRatio: true,
-            scales: { r: { beginAtZero: true, grid: { color: '#dee9ef' }, ticks: { stepSize: 20, backdropColor: 'transparent' } } },
-            plugins: { legend: { position: 'top', labels: { font: { size: 10 } } } }
-          }
-        });
-      }
-    </script>
-  </body>
+    });
+  }
+</script>
+</body>
 </html>
